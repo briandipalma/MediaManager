@@ -660,17 +660,8 @@ class MovieService:
         return import_candidates
 
     def import_existing_movie(self, movie: Movie, source_directory: Path) -> bool:
-        new_source_path = source_directory.parent / ("." + source_directory.name)
-        try:
-            source_directory.rename(new_source_path)
-        except Exception as e:
-            log.error(
-                f"Failed to rename directory '{source_directory}' to '{new_source_path}': {e}"
-            )
-            raise Exception("Failed to rename directory") from e
-
         video_files, subtitle_files, all_files = get_files_for_import(
-            directory=new_source_path
+            directory=source_directory
         )
 
         success = self.import_movie(
@@ -679,6 +670,7 @@ class MovieService:
             subtitle_files=subtitle_files,
             file_path_suffix="IMPORTED",
         )
+
         if success:
             self.movie_repository.add_movie_file(
                 MovieFile(
@@ -688,6 +680,18 @@ class MovieService:
                     quality=Quality.unknown,
                 )
             )
+
+        imported_movie_path = self.get_movie_root_path(movie=movie)
+
+        if source_directory.absolute() != imported_movie_path.absolute():
+            prefixed_old_path = source_directory.parent / ("." + source_directory.name)
+            try:
+                source_directory.rename(prefixed_old_path)
+            except Exception as e:
+                log.error(
+                    f"Failed to rename directory '{source_directory}' to '{prefixed_old_path}': {e}"
+                )
+                raise Exception("Failed to rename directory") from e
 
         return success
 
